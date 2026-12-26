@@ -71,7 +71,7 @@ try {
         Invoke-RestMethod -Method Post -ContentType application/json -Body $account -Uri ($base+'/api/v1/auth/login') -SessionVariable session | Out-Null
     }
     # Actual HTTPS download on the Windows host. No ntopng, mock source, packets or fixture flows.
-    $downloadEvidence = & curl.exe -4 --fail --silent --show-error --limit-rate 512k --write-out '%{local_ip}|%{remote_ip}|%{size_download}' 'https://download.db-ip.com/free/dbip-country-lite-2026-09.csv.gz' --output (Join-Path $fixture 'real-download.csv.gz')
+    $downloadEvidence = & curl.exe -4 --fail --silent --show-error --limit-rate 512k --write-out '%{local_ip}|%{remote_ip}|%{size_download}' 'https://download.db-ip.com/free/dbip-country-lite-2026-12.csv.gz' --output (Join-Path $fixture 'real-download.csv.gz')
     if ($LASTEXITCODE -ne 0) { throw 'Real HTTPS download failed.' }
     Start-Sleep -Seconds 3
     $first = Invoke-RestMethod -WebSession $session ($base+'/api/v1/traffic/live')
