@@ -182,8 +182,52 @@ func TestNativeCollectorsProduceBoundedJSON(t *testing.T) {
 		if name == agentproto.CapabilityProcessList && (output["returned"].(int) == 0 || output["returned"].(int) > 50) {
 			t.Fatalf("process list not bounded: %v", output["returned"])
 		}
-		if strings.Contains(string(encoded), "cmdline") || strings.Contains(string(encoded), "environ") {
-			t.Fatalf("%s collected command lines or environment", name)
+		var decoded any
+		if err := json.Unmarshal(encoded, &decoded); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if field := sensitiveField(decoded); field != "" {
+			t.Fatalf("%s collected command lines or environment in field %q", name, field)
+		}
+	}
+}
+
+// sensitiveField returns the first field name that suggests a command line or
+// environment was collected. Values are ignored on purpose: a service or
+// package may legitimately mention "environment" in its name or description.
+func sensitiveField(value any) string {
+	switch typed := value.(type) {
+	case map[string]any:
+		for key, child := range typed {
+			lower := strings.ToLower(key)
+			for _, forbidden := range []string{"cmdline", "commandline", "environ"} {
+				if strings.Contains(lower, forbidden) {
+					return key
+				}
+			}
+			if field := sensitiveField(child); field != "" {
+				return field
+			}
+		}
+	case []any:
+		for _, child := range typed {
+			if field := sensitiveField(child); field != "" {
+				return field
+			}
+		}
+	}
+	return ""
+}
+
+func TestSensitiveFieldChecksNamesNotValues(t *testing.T) {
+	harmless := map[string]any{"items": []any{map[string]any{"name": "setup", "displayName": "Set up the environment from /proc/cmdline"}}}
+	if field := sensitiveField(harmless); field != "" {
+		t.Fatalf("harmless description reported as field %q", field)
+	}
+	for _, key := range []string{"cmdline", "commandLine", "environment"} {
+		leaking := map[string]any{"items": []any{map[string]any{"name": "setup", key: "secret"}}}
+		if field := sensitiveField(leaking); field != key {
+			t.Fatalf("field %q not detected, got %q", key, field)
 		}
 	}
 }
